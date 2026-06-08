@@ -1,0 +1,92 @@
+# GENUT Orchestrator — api + redis + worker×N(=슬롯=LLM API)
+#
+# 동시성 한도는 worker 서비스 개수로 결정된다(여기서는 5). 슬롯 수를 바꾸려면
+# worker-* 서비스를 추가/삭제하고 각 worker 의 GENUT_SLOT_INDEX 와 api 의 GENUT_SLOT_COUNT 를
+# 맞춘다. 슬롯별 LLM API 키는 config/slots/worker_{index}.env 에 둔다(.gitignore).
+
+x-worker: &worker-base
+  build:
+    context: .
+    dockerfile: docker/Dockerfile.worker
+  depends_on:
+    redis:
+      condition: service_healthy
+  environment: &worker-env
+    GENUT_REDIS_URL: redis://redis:6379/0
+    GENUT_SLOT_COUNT: 5
+    GENUT_STORE_ROOT: /data/store
+    GENUT_JOB_OUTPUT_ROOT: /data/jobs
+    GENUT_SLOT_ENV_TEMPLATE: /app/config/slots/worker_{slot}.env
+    # dev 기본: fake_genut. 실제 연동 시 .env / 여기서 GENUT_GENUT_COMMAND 교체.
+    GENUT_GENUT_COMMAND: "python -m app.fake_genut --env {env_file} --output {output_dir} --compile-db {compile_db} --source-list {source_list} --source {source} --function {function}"
+  volumes:
+    - store-data:/data/store
+    - jobs-data:/data/jobs
+    - ./config:/app/config:ro
+    - ${GENUT_SOURCE_DIR:-./examples}:/srcs:ro
+  restart: unless-stopped
+
+services:
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  api:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.api
+    depends_on:
+      redis:
+        condition: service_healthy
+    environment:
+      GENUT_REDIS_URL: redis://redis:6379/0
+      GENUT_SLOT_COUNT: 5
+      GENUT_STORE_ROOT: /data/store
+      GENUT_JOB_OUTPUT_ROOT: /data/jobs
+    ports:
+      - "8000:8000"
+    volumes:
+      - store-data:/data/store
+    restart: unless-stopped
+
+  worker-1:
+    <<: *worker-base
+    environment:
+      <<: *worker-env
+      GENUT_SLOT_INDEX: 0
+
+  worker-2:
+    <<: *worker-base
+    environment:
+      <<: *worker-env
+      GENUT_SLOT_INDEX: 1
+
+  worker-3:
+    <<: *worker-base
+    environment:
+      <<: *worker-env
+      GENUT_SLOT_INDEX: 2
+
+  worker-4:
+    <<: *worker-base
+    environment:
+      <<: *worker-env
+      GENUT_SLOT_INDEX: 3
+
+  worker-5:
+    <<: *worker-base
+    environment:
+      <<: *worker-env
+      GENUT_SLOT_INDEX: 4
+
+volumes:
+  store-data:
+  jobs-data:
+  redis-data:

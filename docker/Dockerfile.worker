@@ -1,0 +1,22 @@
+# worker 컨테이너 — 슬롯 1개 = LLM API 1개. Job을 pull 하여 GENUT를 실행한다.
+#
+# dev/CI 기본 이미지는 fake_genut 만 있으면 되므로 순수 python 베이스로 충분하다.
+# 실제 GENUT 연동 시 아래 블록의 주석을 풀어 C/C++ 빌드 툴체인과 GENUT 바이너리를 포함시키고,
+# .env 의 GENUT_GENUT_COMMAND 를 실제 GENUT 실행 명령으로 교체한다.
+FROM python:3.11-slim
+
+# --- 실제 GENUT 연동 시 활성화 ---
+# RUN apt-get update && apt-get install -y --no-install-recommends \
+#     build-essential cmake git clang \
+#  && rm -rf /var/lib/apt/lists/*
+# COPY ./vendor/genut /opt/genut        # GENUT 바이너리/템플릿 배치
+# ENV PATH="/opt/genut/bin:${PATH}"
+
+WORKDIR /app
+
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
+
+COPY app ./app
+
+CMD ["python", "-m", "app.worker"]

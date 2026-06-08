@@ -1,0 +1,17 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+
+# 비밀정보: 슬롯별 실제 API 키가 든 .env (.env.example만 커밋)
+config/slots/*.env
+!config/slots/*.env.example
+.env
+
+# 런타임 데이터 (로컬 개발용 공통 저장소/redis 데이터)
+data/
+*.log
